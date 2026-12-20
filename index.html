@@ -1,131 +1,70 @@
-<!DOCTYPE html>
-<html lang="ar">
+<!doctype html>
+<html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Robot Chatbot - Real-time voice interaction powered by AI">
-    <title>Robot Chatbot</title>
-    <link rel="preload" href="/static/style.css" as="style">
-    <link rel="preload" href="/static/app.js" as="script">
-    <link rel="preload" href="/static/sm.png" as="image">
-    <link rel="dns-prefetch" href="https://fonts.googleapis.com">
-    <link rel="dns-prefetch" href="https://fonts.gstatic.com">
-    <link rel="dns-prefetch" href="https://generativelanguage.googleapis.com">
-    <link rel="stylesheet" href="/static/style.css">
-    <link rel="preload" href="/static/ss.jpg" as="image">
-    <style>
-        /* Page background image */
-        body {
-            background: #e9ecef url('/static/ss.jpg') center center / cover no-repeat;
-        }
-        /* Hide the colored blobs so they don't tint the image */
-        body::before, body::after { display: none; }
-    </style>
-    <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#ffffff">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap"></noscript>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="DAEM Robot — FDS &amp; Ivanti interactive voice assistant">
+<title>DAEM Technical Support Robot — FDS &amp; Ivanti</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ffffff">
+<link rel="preload" href="/static/daem/fonts/tajawal-1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="dns-prefetch" href="https://generativelanguage.googleapis.com">
+<link rel="stylesheet" href="/static/daem/page.css">
+<link rel="stylesheet" href="/static/daem/voice.css">
 </head>
 <body>
-    <button id="fullscreenBtn" aria-label="Toggle fullscreen mode">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2d3436" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
-        </svg>
-    </button>
+<div class="hello" id="hello" role="button" tabindex="0" aria-label="المس للبدء">
+  <div class="topstrip"><div class="brands" dir="ltr"><img class="b-fds" alt="Fourth Dimension Systems (FDS)" src="/static/daem/img/logo-fds.png"><i></i><img class="b-iv" alt="Ivanti" src="/static/daem/img/logo-ivanti.png"><i></i><img class="b-daem" alt="Daem داعم" src="/static/daem/img/logo-daem.png"></div><div class="screen-actions"><button class="lang hlang" data-lang></button><button class="fullscreen" data-full></button></div></div>
+  <div class="stage">
+  <svg class="bot" viewBox="0 0 220 240" aria-hidden="true">
+    <ellipse cx="110" cy="230" rx="62" ry="8" fill="#00000018"/>
+    <line x1="110" y1="22" x2="110" y2="44" stroke="#37505D" stroke-width="5"/>
+    <circle cx="110" cy="18" r="9" fill="#BE202E"/>
+    <rect x="38" y="42" width="144" height="104" rx="36" fill="#37505D"/>
+    <rect x="54" y="58" width="112" height="72" rx="24" fill="#15262E"/>
+    <rect class="eye" x="78" y="80" width="18" height="24" rx="9" fill="#e4f3f8"/>
+    <rect class="eye" x="124" y="80" width="18" height="24" rx="9" fill="#e4f3f8"/>
+    <path class="mouth" d="M94 114q16 12 32 0" stroke="#e4f3f8" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <rect x="27" y="80" width="13" height="30" rx="6" fill="#BE202E"/><rect x="180" y="80" width="13" height="30" rx="6" fill="#BE202E"/>
+    <rect x="66" y="152" width="88" height="70" rx="22" fill="#fff" stroke="#37505D" stroke-width="4"/>
+    <circle cx="110" cy="182" r="11" fill="#BE202E"/><path d="M104 182l4 4 8-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <rect x="44" y="160" width="20" height="46" rx="10" fill="#37505D"/>
+    <g transform="rotate(58 160 170)"><g class="arm"><rect x="150" y="114" width="20" height="62" rx="10" fill="#37505D"/><circle cx="160" cy="112" r="12" fill="#BE202E"/></g></g>
+  </svg>
+  
+  <div class="bubble"><h1 data-t="hi"></h1><p data-t="ask"></p><p class="welcome-description" data-t="intro"></p></div>
+  <button class="touch" data-t="touch"></button>
+  </div>
+</div>
+<header class="bar">
+  <div class="brands" dir="ltr"><img class="b-fds" alt="Fourth Dimension Systems (FDS)" src="/static/daem/img/logo-fds.png"><i></i><img class="b-iv" alt="Ivanti" src="/static/daem/img/logo-ivanti.png"><i></i><img class="b-daem" alt="Daem داعم" src="/static/daem/img/logo-daem.png"></div>
+  <button class="lang" data-lang></button>
+  <button class="fullscreen" data-full></button><button class="reset" id="reset" data-t="restart"></button>
+</header>
+<main class="wrap">
+  <section class="panel" id="panel"></section>
+  <aside class="ticket" aria-live="polite">
+    <div class="pill" data-t="card"></div>
+    <div class="tno" id="tno"></div>
+    <div id="rows"></div>
+    <div class="track" id="track"></div>
+  </aside>
+</main>
 
-    <div class="container">
-   <div class="visualizer-container" role="img" aria-label="Audio visualizer">
-                <canvas id="visualizer" aria-hidden="true"></canvas>
-            </div>
-    </div>
+<!-- Live voice assistant dock (Gemini Live over /ws/audio) -->
+<div class="voice-dock" id="voiceDock" data-state="connecting">
+  <button class="voice-main" id="voiceOpen" type="button">
+    <canvas id="visualizer" width="240" height="56" aria-hidden="true"></canvas>
+    <span class="voice-label" id="voiceLabel"></span>
+  </button>
+  <button class="voice-mic" id="voiceMic" type="button" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+  </button>
+</div>
+<div id="tapHint" class="tap-hint" hidden></div>
 
-    <!-- Shown only if the browser blocks audio until the user taps -->
-    <div id="tapHint">اضغط على الشاشة لبدء المحادثة</div>
-    <script src="/static/app.js"></script>
-    <script>
-        // ====== Image Display System ======
-        let imageTimer = null;
-        let lastImageUrl = null;
-
-        const overlay = document.createElement('div');
-        overlay.id = 'imageOverlay';
-        Object.assign(overlay.style, {
-            display: 'none',
-            position: 'fixed',
-            top: '0', left: '0',
-            width: '100vw', height: '100vh',
-            backgroundColor: 'rgba(0,0,0,0.85)',
-            zIndex: '9999',
-            justifyContent: 'center',
-            alignItems: 'center',
-            flexDirection: 'column'
-        });
-
-        const img = document.createElement('img');
-        Object.assign(img.style, {
-            maxWidth: '90vw',
-            maxHeight: '85vh',
-            borderRadius: '16px',
-            boxShadow: '0 8px 40px rgba(0,0,0,0.6)',
-            objectFit: 'contain'
-        });
-
-        const progressBar = document.createElement('div');
-        Object.assign(progressBar.style, {
-            marginTop: '20px',
-            width: '300px',
-            height: '6px',
-            backgroundColor: 'rgba(255,255,255,0.2)',
-            borderRadius: '3px',
-            overflow: 'hidden'
-        });
-
-        const progressFill = document.createElement('div');
-        Object.assign(progressFill.style, {
-            height: '100%',
-            width: '100%',
-            backgroundColor: '#ffffff',
-            borderRadius: '3px',
-            transition: 'width 15s linear'
-        });
-
-        progressBar.appendChild(progressFill);
-        overlay.appendChild(img);
-        overlay.appendChild(progressBar);
-        document.body.appendChild(overlay);
-
-        function showImage(url) {
-            if (imageTimer) clearTimeout(imageTimer);
-            img.src = url;
-            overlay.style.display = 'flex';
-            // Animate progress bar
-            progressFill.style.transition = 'none';
-            progressFill.style.width = '100%';
-            setTimeout(() => {
-                progressFill.style.transition = 'width 15s linear';
-                progressFill.style.width = '0%';
-            }, 50);
-            imageTimer = setTimeout(() => {
-                overlay.style.display = 'none';
-                lastImageUrl = null;
-            }, 15000);
-        }
-
-        // Poll server every 2 seconds for new image commands
-        async function pollImage() {
-            try {
-                const res = await fetch('/admin/current-image');
-                const data = await res.json();
-                if (data.url && data.url !== lastImageUrl) {
-                    lastImageUrl = data.url;
-                    showImage(data.url);
-                }
-            } catch (e) {}
-        }
-
-        setInterval(pollImage, 2000);
-    </script>
+<script src="/static/daem/page.js"></script>
+<script src="/static/app.js"></script>
+<script src="/static/daem/image-overlay.js"></script>
 </body>
 </html>

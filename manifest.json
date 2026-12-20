@@ -1,7 +1,7 @@
 {
-    "name": "Robot",
-    "short_name": "Robot",
-    "start_url": "./index.html",
+    "name": "DAEM Robot",
+    "short_name": "DAEM",
+    "start_url": "/",
     "display": "standalone",
     "background_color": "#ffffff",
     "theme_color": "#ffffff",

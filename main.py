@@ -464,6 +464,113 @@ connection_manager = ConnectionManager()
 
 
 # =============================================================================
+# PAGE TOOLS (the assistant can read and drive the DAEM page)
+# =============================================================================
+
+SCREENS = ["welcome", "experiences", "support_channels", "voice_assistant",
+           "phone_call", "support_portal", "quiz", "solutions"]
+SOLUTION_KEYS = ["overview", "itsm", "itam", "discovery_cmdb", "endpoint",
+                 "patch_vulnerability", "mdm", "network_security", "lifecycle"]
+DEVICE_KEYS = ["computer", "printer", "copier", "tablet", "handheld",
+               "barcode_reader", "scanner"]
+ISSUE_KEYS = ["performance", "join_domain", "install_software", "allow_website", "other"]
+
+UI_TOOL_TIMEOUT_S = 3.0
+
+
+def _obj(properties: dict | None = None, required: list[str] | None = None) -> dict:
+    schema: dict = {"type": "OBJECT", "properties": properties or {}}
+    if required:
+        schema["required"] = required
+    return schema
+
+
+PAGE_FUNCTIONS: list[types.FunctionDeclaration] = [
+    types.FunctionDeclaration(
+        name="get_page_state",
+        description=("Returns what the visitor currently sees on the DAEM touch screen: the screen, "
+                     "the open solution, the current quiz question and options, and the demo ticket fields. "
+                     "Call it before answering any question about 'this screen', 'here', 'this question' or 'my ticket'."),
+        parameters=_obj(),
+    ),
+    types.FunctionDeclaration(
+        name="navigate",
+        description="Opens a screen of the DAEM page.",
+        parameters=_obj({"screen": {"type": "STRING", "enum": SCREENS,
+                                    "description": "welcome=start screen, experiences=3 experience cards, "
+                                                   "support_channels=choose assistant/phone/portal, voice_assistant=chat panel, "
+                                                   "phone_call=toll-free call simulation, support_portal=self-service ticket steps, "
+                                                   "quiz=Ivanti Smart Challenge (new random questions), solutions=Ivanti solutions grid"}},
+                        ["screen"]),
+    ),
+    types.FunctionDeclaration(
+        name="open_solution",
+        description="Opens the detail page of one Ivanti solution on the screen.",
+        parameters=_obj({"solution": {"type": "STRING", "enum": SOLUTION_KEYS}}, ["solution"]),
+    ),
+    types.FunctionDeclaration(
+        name="set_lifecycle_stage",
+        description="Opens the interactive Ivanti asset lifecycle journey at a stage (1 Discover .. 6 Resolve).",
+        parameters=_obj({"stage": {"type": "INTEGER", "minimum": 1, "maximum": 6}}, ["stage"]),
+    ),
+    types.FunctionDeclaration(
+        name="start_quiz",
+        description="Starts a new Ivanti Smart Challenge with 3 random questions.",
+        parameters=_obj(),
+    ),
+    types.FunctionDeclaration(
+        name="answer_quiz",
+        description="Selects the visitor's answer (A, B or C) for the current quiz question. Only use the option the visitor chose.",
+        parameters=_obj({"choice": {"type": "STRING", "enum": ["A", "B", "C"]}}, ["choice"]),
+    ),
+    types.FunctionDeclaration(
+        name="next_quiz_question",
+        description="Moves to the next quiz question, or to the result screen after the last one.",
+        parameters=_obj(),
+    ),
+    types.FunctionDeclaration(
+        name="prepare_ticket",
+        description=("Opens the demo maintenance ticket form pre-filled from the conversation. "
+                     "Use only after troubleshooting failed or when the visitor asks for a ticket."),
+        parameters=_obj({
+            "device": {"type": "STRING", "enum": DEVICE_KEYS},
+            "issue_type": {"type": "STRING", "enum": ISSUE_KEYS},
+            "description": {"type": "STRING", "description": "Short description of the problem and the steps already tried, in the visitor's language."},
+            "model": {"type": "STRING", "description": "Device model if the visitor said it."},
+            "sample_serial": {"type": "BOOLEAN", "description": "Fill a sample serial number (demo)."},
+        }, ["device", "issue_type", "description"]),
+    ),
+    types.FunctionDeclaration(
+        name="update_ticket",
+        description="Changes fields on the open ticket form.",
+        parameters=_obj({
+            "model": {"type": "STRING"},
+            "sample_serial": {"type": "BOOLEAN"},
+            "description": {"type": "STRING"},
+        }),
+    ),
+    types.FunctionDeclaration(
+        name="submit_ticket",
+        description="Submits the demo ticket. Only after the visitor explicitly confirms.",
+        parameters=_obj(),
+    ),
+    types.FunctionDeclaration(
+        name="set_language",
+        description="Switches the page language.",
+        parameters=_obj({"language": {"type": "STRING", "enum": ["ar", "en"]}}, ["language"]),
+    ),
+]
+PAGE_FUNCTION_NAMES: frozenset[str] = frozenset(f.name for f in PAGE_FUNCTIONS)
+
+VISITOR_STARTED_PROMPT = {
+    "ar": "(حدث من الشاشة: زائر جديد لمس الشاشة وبدأ التجربة الآن وهو يرى شاشة اختيار التجربة. "
+          "رحّب به بجملة أو جملتين قصيرتين، وعرّفه بالتجارب الثلاث، واسأله ماذا يحب أن يجرّب.)",
+    "en": "(Screen event: a new visitor just touched the screen and sees the experience menu. "
+          "Greet them in English in one or two short sentences, mention the three experiences and ask what they would like to try.)",
+}
+
+
+# =============================================================================
 # GEMINI AUDIO SESSION
 # =============================================================================
 
@@ -480,6 +587,10 @@ class GeminiAudioSession:
         self._client_disconnected = False
         self._tasks: list[asyncio.Task] = []
         self._session_start = time.time()
+        # Live link with the DAEM page
+        self.page_state: dict = {}
+        self._pending_ui: dict[str, asyncio.Future] = {}
+        self._tool_tasks: set[asyncio.Task] = set()
     
     def _log(self, level: int, msg: str, **extra) -> None:
         """Log with session correlation ID."""
@@ -554,7 +665,7 @@ class GeminiAudioSession:
             
             async with asyncio.TaskGroup() as tg:
                 self._tasks.append(tg.create_task(self._receive_audio(session)))
-                self._tasks.append(tg.create_task(self._send_audio(session)))
+                self._tasks.append(tg.create_task(self._receive_client(session)))
                 self._tasks.append(tg.create_task(self._handle_commands(session)))
     
     def _build_config(self) -> types.LiveConnectConfig:
@@ -580,6 +691,11 @@ class GeminiAudioSession:
                     silence_duration_ms=settings.silence_duration_ms
                 )
             ),
+            # Lets the assistant read and drive the DAEM page
+            tools=[types.Tool(function_declarations=PAGE_FUNCTIONS)],
+            # Text of both sides, shown in the page's assistant panel
+            input_audio_transcription=types.AudioTranscriptionConfig(),
+            output_audio_transcription=types.AudioTranscriptionConfig(),
         )
     
     async def _receive_audio(self, session) -> None:
@@ -590,13 +706,20 @@ class GeminiAudioSession:
                 async for response in turn:
                     if self._client_disconnected:
                         return
-                    await self._process_response(response)
+                    await self._process_response(response, session)
         except asyncio.CancelledError:
             pass
     
-    async def _process_response(self, response) -> None:
+    async def _process_response(self, response, session) -> None:
         """Process a single response from Gemini."""
         if self._client_disconnected:
+            return
+
+        if response.tool_call and response.tool_call.function_calls:
+            # Run in the background so audio keeps flowing while the page acts
+            task = asyncio.create_task(self._handle_tool_calls(session, response.tool_call.function_calls))
+            self._tool_tasks.add(task)
+            task.add_done_callback(self._tool_tasks.discard)
             return
 
         sc = response.server_content
@@ -606,6 +729,14 @@ class GeminiAudioSession:
         try:
             if sc.interrupted:
                 await self.websocket.send_json({"type": "interrupt"})
+            if sc.input_transcription and sc.input_transcription.text:
+                await self.websocket.send_json(
+                    {"type": "transcript", "role": "user", "text": sc.input_transcription.text})
+            if sc.output_transcription and sc.output_transcription.text and not self.tenant.is_muted:
+                await self.websocket.send_json(
+                    {"type": "transcript", "role": "bot", "text": sc.output_transcription.text})
+            if sc.turn_complete:
+                await self.websocket.send_json({"type": "turn_complete"})
         except Exception:
             self._client_disconnected = True
             return
@@ -626,24 +757,102 @@ class GeminiAudioSession:
                     self._client_disconnected = True
                     return
     
-    async def _send_audio(self, session) -> None:
-        """Forward audio from the client to Gemini."""
+    async def _receive_client(self, session) -> None:
+        """Forward microphone audio to Gemini and handle JSON messages from the page."""
         try:
             while not self._restart_event.is_set() and not self._client_disconnected:
-                data = await self.websocket.receive_bytes()
-                metrics.total_audio_bytes_received += len(data)
-                await session.send_realtime_input(
-                    audio=types.Blob(
-                        data=data, 
-                        mime_type=f"audio/pcm;rate={settings.sample_rate}"
+                message = await self.websocket.receive()
+                if message.get("type") == "websocket.disconnect":
+                    self._client_disconnected = True
+                    raise WebSocketDisconnect(message.get("code", 1000))
+                data = message.get("bytes")
+                if data is not None:
+                    metrics.total_audio_bytes_received += len(data)
+                    await session.send_realtime_input(
+                        audio=types.Blob(
+                            data=data,
+                            mime_type=f"audio/pcm;rate={settings.sample_rate}"
+                        )
                     )
-                )
+                    continue
+                text = message.get("text")
+                if text:
+                    await self._handle_client_message(text, session)
         except WebSocketDisconnect:
             self._client_disconnected = True
             raise
         except asyncio.CancelledError:
             pass
-    
+
+    async def _handle_client_message(self, raw: str, session) -> None:
+        """Handle a JSON message sent by the DAEM page."""
+        try:
+            msg = json.loads(raw)
+        except ValueError:
+            return
+        if not isinstance(msg, dict):
+            return
+        kind = msg.get("type")
+
+        if kind == "page_state":
+            state = msg.get("state")
+            if isinstance(state, dict):
+                self.page_state = state
+        elif kind == "ui_result":
+            future = self._pending_ui.pop(str(msg.get("id")), None)
+            if future and not future.done():
+                result = msg.get("result")
+                future.set_result(result if isinstance(result, dict) else {"ok": False})
+        elif kind == "text":
+            text = str(msg.get("text", "")).strip()[:500]
+            if text:
+                self._log(logging.INFO, "Text from page", length=len(text))
+                await session.send_realtime_input(text=text)
+        elif kind == "event" and msg.get("name") == "visitor_started":
+            lang = "en" if msg.get("language") == "en" else "ar"
+            await session.send_realtime_input(text=VISITOR_STARTED_PROMPT[lang])
+        elif kind == "reset":
+            # New visitor / new conversation: start a fresh Gemini session
+            await self.command_queue.put({"type": "restart"})
+
+    async def _handle_tool_calls(self, session, function_calls) -> None:
+        """Execute the assistant's page functions and send back the results."""
+        responses = []
+        for call in function_calls:
+            name = call.name or ""
+            args = dict(call.args or {})
+            self._log(logging.INFO, "Tool call", tool=name, args=args)
+            if name not in PAGE_FUNCTION_NAMES:
+                result = {"ok": False, "error": f"unknown function {name}"}
+            elif name == "get_page_state":
+                result = {"ok": True, "state": self.page_state or {"screen": "unknown"}}
+            else:
+                result = await self._run_on_page(name, args)
+            responses.append(types.FunctionResponse(id=call.id, name=name, response=result))
+        try:
+            await session.send_tool_response(function_responses=responses)
+        except Exception as e:
+            self._log(logging.WARNING, f"Tool response failed: {type(e).__name__}: {e}")
+
+    async def _run_on_page(self, name: str, args: dict) -> dict:
+        """Ask the page to run a UI command and wait for its result."""
+        call_id = uuid.uuid4().hex[:12]
+        future: asyncio.Future = asyncio.get_running_loop().create_future()
+        self._pending_ui[call_id] = future
+        try:
+            await self.websocket.send_json({"type": "ui", "id": call_id, "name": name, "args": args})
+            result = await asyncio.wait_for(future, timeout=UI_TOOL_TIMEOUT_S)
+        except asyncio.TimeoutError:
+            return {"ok": False, "error": "the screen did not respond"}
+        except Exception:
+            return {"ok": False, "error": "the screen is not connected"}
+        finally:
+            self._pending_ui.pop(call_id, None)
+        state = result.get("state")
+        if isinstance(state, dict):
+            self.page_state = state
+        return result
+
     async def _handle_commands(self, session) -> None:
         """Process admin commands from the command queue."""
         try:
@@ -803,7 +1012,7 @@ class VoiceRequest(BaseModel):
 
 class InstructionsRequest(BaseModel):
     """Request model for the instructions endpoint."""
-    instructions: str = Field(..., min_length=1, max_length=10000)
+    instructions: str = Field(..., min_length=1, max_length=60000)
 
 
 class AdminResponse(BaseModel):

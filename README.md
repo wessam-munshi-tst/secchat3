@@ -116,3 +116,28 @@ Environment variables (`.env`):
 ## License
 
 Internal use only - Smart Methods Company
+
+## DAEM page integration (FDS & Ivanti)
+
+`index.html` is now the DAEM Robot touch-screen page, and the live voice chat runs on top of it.
+
+| Piece | File |
+|-------|------|
+| Page markup | `index.html` |
+| Page styles, script, fonts, logos | `static/daem/` (`page.css`, `page.js`, `fonts/`, `img/`) |
+| Voice dock + robot talking animation | `static/daem/voice.css` |
+| Voice bridge (mic, playback, page link) | `static/app.js` |
+| Admin image overlay | `static/daem/image-overlay.js` |
+| Robot knowledge (generated from the page data) | `instructions.txt` |
+
+How the conversation stays on the page:
+- The bot's instructions contain the page's content: support channels and ticket steps, safe troubleshooting steps, the 8 quiz questions with answers, every Ivanti solution, and the 6 lifecycle stages. Off-topic questions are politely redirected.
+- The page sends its current screen to the server (`page_state`). The bot can read it with the `get_page_state` tool and drive the page with `navigate`, `open_solution`, `set_lifecycle_stage`, `start_quiz`, `answer_quiz`, `next_quiz_question`, `prepare_ticket`, `update_ticket`, `submit_ticket` and `set_language`.
+- Both sides of the conversation are transcribed into the page's assistant panel. Typed messages and quick prompts go to the same live session.
+- Touching the welcome screen makes the robot greet the visitor. After 2 minutes idle (or "New conversation"), the page resets and a fresh Gemini session starts for the next visitor.
+
+WebSocket messages (`/ws/audio`):
+- Client → server: binary PCM audio, `{"type":"page_state","state":{...}}`, `{"type":"text","text":"..."}`, `{"type":"event","name":"visitor_started"}`, `{"type":"reset"}`, `{"type":"ui_result","id":"...","result":{...}}`
+- Server → client: binary audio, `interrupt`, `mute`, `listen`, `transcript` (`role`: user/bot), `turn_complete`, `ui` (`id`, `name`, `args`)
+
+The Gemini live model you use must support function calling and audio transcription.
