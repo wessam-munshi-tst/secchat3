@@ -121,14 +121,12 @@ Internal use only - Smart Methods Company
 
 `index.html` is now the DAEM Robot touch-screen page, and the live voice chat runs on top of it.
 
-| Piece | File |
-|-------|------|
-| Page markup | `index.html` |
-| Page styles, script, fonts, logos | `static/daem/` (`page.css`, `page.js`, `fonts/`, `img/`) |
-| Voice dock + robot talking animation | `static/daem/voice.css` |
-| Voice bridge (mic, playback, page link) | `static/app.js` |
-| Admin image overlay | `static/daem/image-overlay.js` |
-| Robot knowledge (generated from the page data) | `instructions.txt` |
+It is your original page file, kept self-contained (fonts, logos and diagram embedded as before), with three additions inside the same file:
+- the voice dock and robot talking animation (`<style id="voice-layer">` in the head),
+- the page API the assistant uses (`window.DaemPage`, inside the page script),
+- the live voice bridge (mic, playback, page link) and the admin image overlay (scripts at the end of the body).
+
+`static/app.js` is the old kiosk client and is no longer loaded. `instructions.txt` holds the robot's knowledge, generated from the page data.
 
 How the conversation stays on the page:
 - The bot's instructions contain the page's content: support channels and ticket steps, safe troubleshooting steps, the 8 quiz questions with answers, every Ivanti solution, and the 6 lifecycle stages. Off-topic questions are politely redirected.
